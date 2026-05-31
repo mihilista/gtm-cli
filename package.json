@@ -1,0 +1,61 @@
+{
+  "name": "@mihilista/gtm-cli",
+  "version": "0.1.0",
+  "description": "A small CLI for Google Tag Manager: list accounts, audit-dump live container config, and push a GTM export JSON into a real container via the Tag Manager API v2 (OAuth).",
+  "type": "module",
+  "license": "MIT",
+  "author": "mihi",
+  "homepage": "https://github.com/mihilista/gtm-cli#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mihilista/gtm-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mihilista/gtm-cli/issues"
+  },
+  "keywords": [
+    "gtm",
+    "google-tag-manager",
+    "tag-manager",
+    "tagmanager-api",
+    "cli",
+    "oauth",
+    "analytics",
+    "ga4",
+    "meta-pixel"
+  ],
+  "bin": {
+    "gtm-cli": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "dependencies": {
+    "commander": "^12.1.0",
+    "google-auth-library": "^9.15.1",
+    "googleapis": "^144.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "prettier": "^3.4.2",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "packageManager": "pnpm@10.33.0"
+}
