@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import http from 'node:http';
 import { google } from 'googleapis';
 import { OAuth2Client, type AuthClient } from 'google-auth-library';
@@ -129,13 +130,9 @@ function authenticateNoBrowser(scopes: string[]): Promise<OAuth2Client> {
   });
 }
 
-/** Resolve an auth client: cached token if present, otherwise run consent. */
-export async function getAuthClient(): Promise<AuthClient> {
-  const saved = await loadSavedCredentials();
-  if (saved) return saved;
-
+function ensureOAuthClientFile(): void {
   try {
-    await fs.access(credPathForRead());
+    fsSync.accessSync(credPathForRead());
   } catch {
     fail(
       `No OAuth client found at ${credPathForRead()}.\n` +
@@ -143,8 +140,31 @@ export async function getAuthClient(): Promise<AuthClient> {
         `client of type "Desktop app"), download it, and save it to that path.`,
     );
   }
+}
 
+/** Resolve an auth client: cached token if present, otherwise run consent. */
+export async function getAuthClient(): Promise<AuthClient> {
+  const saved = await loadSavedCredentials();
+  if (saved) return saved;
+
+  ensureOAuthClientFile();
   const client = await authenticateNoBrowser(SCOPES);
   if (client.credentials?.refresh_token) await saveCredentials(client);
   return client;
+}
+
+/**
+ * Force a fresh consent flow even if a token is already cached (e.g. to switch
+ * Google accounts or re-grant scopes), then persist the new refresh token.
+ */
+export async function forceConsent(): Promise<void> {
+  ensureOAuthClientFile();
+  const client = await authenticateNoBrowser(SCOPES);
+  if (!client.credentials?.refresh_token) {
+    fail(
+      'Consent completed but Google returned no refresh token. ' +
+        'Revoke prior access at https://myaccount.google.com/permissions and retry.',
+    );
+  }
+  await saveCredentials(client);
 }

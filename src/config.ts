@@ -31,3 +31,11 @@ export const tokenPathForRead = (): string => resolveForRead('token.json');
 
 /** Tokens are always written to the canonical (new) directory. */
 export const TOKEN_PATH_WRITE = path.join(CONFIG_DIR, 'token.json');
+
+/** All token files that currently exist (canonical first, then legacy). */
+export function existingTokenPaths(): string[] {
+  return [
+    path.join(CONFIG_DIR, 'token.json'),
+    path.join(LEGACY_CONFIG_DIR, 'token.json'),
+  ].filter((p) => fs.existsSync(p));
+}

@@ -1,6 +1,6 @@
 {
   "name": "@mihilista/gtm-cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A small CLI for Google Tag Manager: list accounts, audit-dump live container config, and push a GTM export JSON into a real container via the Tag Manager API v2 (OAuth).",
   "type": "module",
   "license": "MIT",

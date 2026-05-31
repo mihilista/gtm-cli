@@ -1,18 +1,42 @@
 # @mihilista/gtm-cli
 
 A small, focused CLI for Google Tag Manager, built on the **Tag Manager API v2**
-and your own Google login (OAuth). It does three things:
+and your own Google login (OAuth). Every command prints JSON to stdout and exits
+non-zero on error, so they compose cleanly with `jq` and in CI.
 
-- **`accounts`**: list the GTM accounts you can access (read-only).
-- **`dump`**: read-only audit dump of an account. For every container it pulls
-  the **live published version** (tags, triggers, variables, built-in
-  variables), falling back to the Default Workspace when a container has never
-  been published. JSON output, made for piping into `jq`.
-- **`push`**: create a new container under an existing account from a GTM
-  **export JSON**, populate it, and cut a **named, unpublished** version.
+**Read-only**
 
-It deliberately never publishes anything live and never creates accounts (the
-API can't, see [Constraints](#api-constraints-worth-knowing)).
+- **`accounts`**: list the GTM accounts you can access.
+- **`containers`**: list the containers under an account.
+- **`dump`**: full audit dump of an account. For every container it pulls the
+  **live published version** (tags, triggers, variables, built-in variables),
+  falling back to the Default Workspace when a container has never been
+  published.
+- **`export`**: reconstruct a container as GTM **export JSON** (the API has no
+  export endpoint), for backups or to round-trip into `push`.
+- **`diff`**: compare a container between two refs (live, workspace, a version
+  id, or a file). Tag trigger references are compared by name, so reassigned ids
+  don't show up as spurious changes.
+- **`audit`**: run best-practice checks across an account (consent gating,
+  consent-setting consistency, GA4↔Meta conversion parity, Meta standard-event
+  semantics, naming-convention drift). Exits non-zero on findings, so it drops
+  into a pre-publish gate.
+
+**Mutating**
+
+- **`push`**: create a new container under an existing account from a GTM export
+  JSON, populate it, and cut a **named, unpublished** version.
+- **`publish`**: publish an existing version **live**. Refuses to run without
+  `--confirm`.
+
+**Auth**
+
+- **`login`** / **`logout`** / **`whoami`**: run a fresh consent flow, clear the
+  cached token, or show which token is in use and what it can reach.
+
+It never creates accounts (the API can't, see
+[Constraints](#api-constraints-worth-knowing)) and never publishes without an
+explicit `--confirm`.
 
 ## Install
 
@@ -42,8 +66,9 @@ local loopback server for the redirect. The refresh token is then cached at
 
 The authorizing browser must be on the **same machine** (the OAuth redirect
 points at `http://localhost:<port>`). Your Google account needs **Edit** access
-to the chosen GTM account for `push`; read access is enough for `accounts` and
-`dump`.
+to the chosen GTM account for `push`, and **Publish** access for `publish`; read
+access is enough for `accounts`, `containers`, `dump`, `export`, `diff`, and
+`audit`.
 
 > **Config location.** Files live under `$XDG_CONFIG_HOME/gtm-cli/` (i.e.
 > `~/.config/gtm-cli/`). For backwards compatibility the CLI also reads the
@@ -54,25 +79,56 @@ to the chosen GTM account for `push`; read access is enough for `accounts` and
 
 ## Usage
 
-```bash
-# 1. List accounts you can access; pick an account id.
-gtm-cli accounts
+`--account` and `--container` accept an id, an exact name, or a name substring
+(`--container` also matches the `GTM-XXXX` public id).
 
-# 2. Audit an account's live config (id, exact name, or name substring).
-gtm-cli dump --account 1234567
+```bash
+# List accounts / containers.
+gtm-cli accounts
+gtm-cli containers --account "example.com"
+
+# Audit an account's live config (great as a pre-publish gate).
+gtm-cli audit --account 1234567            # exit 1 if any errors
+gtm-cli audit --account 1234567 --strict   # exit 1 on warnings too
+
+# Dump everything, pipe into jq.
 gtm-cli dump --account "example.com" | jq '.containers[].tags | length'
 
-# 3. Create + populate a container, then cut a version (does NOT publish).
+# Back up a container as GTM export JSON.
+gtm-cli export --account 1234567 --container GTM-XXXX > backup.json
+
+# What would publishing the Default Workspace change?
+gtm-cli diff --account 1234567 --container GTM-XXXX
+# Compare a generated file against what's live:
+gtm-cli diff --account 1234567 --container GTM-XXXX --from live --to file:new.json
+
+# Create + populate a container, then cut a version (does NOT publish).
 gtm-cli push \
   --file gtm-container-www-example-com.json \
   --account 1234567 \
   --container-name "www.example.com" \
   --version-name "Initial setup: www.example.com"
+
+# Publish a reviewed version live (production-affecting, needs --confirm).
+gtm-cli publish --account 1234567 --container GTM-XXXX --version-id 7 --confirm
+
+# Auth management.
+gtm-cli whoami
+gtm-cli login    # force a fresh consent (e.g. switch Google accounts)
+gtm-cli logout   # clear cached token(s)
 ```
 
-`--container-name` defaults to `container.name` in the JSON. `--version-name`
-defaults to `Initial setup: <name>`. All commands print JSON to stdout and exit
-non-zero on error (diagnostics go to stderr), so they compose cleanly in scripts.
+For `push`, `--container-name` defaults to `container.name` in the JSON and
+`--version-name` defaults to `Initial setup: <name>`.
+
+### Refs (for `diff` and `export`)
+
+A ref selects which version of a container to read:
+
+- `live`: the live published version (default).
+- `workspace` (or `ws`): the Default Workspace (your unpublished edits).
+- a version id, e.g. `7` or `v7`.
+- `file:<path>`: a local GTM export JSON (also any path ending in `.json`).
 
 ### What `push` does, in order
 
@@ -127,7 +183,7 @@ These shape why the tool works the way it does:
 ```bash
 pnpm install
 pnpm typecheck   # tsc --noEmit (strict)
-pnpm test        # vitest, covers the pure translate/remap logic
+pnpm test        # vitest, covers the pure translate/diff/audit logic
 pnpm build       # tsup -> dist/index.js (ESM, with shebang)
 ```
 
