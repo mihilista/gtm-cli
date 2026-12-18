@@ -1,0 +1,15 @@
+minimumReleaseAge: 10080
+# Own packages are vetted at publish time, so the supply-chain cooldown does not apply.
+minimumReleaseAgeExclude:
+  - '@mihilista/*'
+
+allowBuilds:
+  esbuild: false
+
+overrides:
+  'uuid@<11.1.1': ^11.1.1
+  'esbuild@>=0.27.3 <0.28.1': ^0.28.1
+  'qs@>=6.14.2 <=6.15.3': ^6.16.0
+  'qs@>=2.2.5 <6.16.0': ^6.16.0
+  'vitest@>=2.1.0 <4.1.11': ^4.1.11
+  '@vitest/mocker@>=2.1.0 <4.1.11': ^4.1.11
